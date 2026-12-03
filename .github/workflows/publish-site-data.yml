@@ -19,13 +19,6 @@ on:
         description: "Season to export, e.g. vip2026 (empty = all changed seasons)"
         required: false
         default: ""
-  push:
-    branches: [main]
-    paths:
-      - "data/**"
-      - "ayto/**"
-      - "scripts/**"
-      - ".github/workflows/publish-site-data.yml"
 
 permissions:
   contents: read

@@ -51,15 +51,16 @@ def nights_to_df(sn: str):
 def export_excel(sn: str):
     d = pd.read_excel(f"data/seasons/{sn}.xlsx", sheet_name=None)
     print(d.keys())
-    os.mkdir(f"data/csv/{sn}")
+    if not os.path.isdir(f"site/static/{sn}"):
+        os.mkdir(f"site/static/{sn}")
     for k, v in d.items():
-        v.to_csv(f"data/csv/{sn}/{k.lower()}.csv", index=False)
+        v.to_csv(f"site/static/{sn}/{k.lower()}.csv", index=False)
 
 
 if __name__ == "__main__":
     # uv run python -m scripts.export_season_results
 
-    sn = "vip2021"
+    sn = "vip2026"
     # for sn in allseasons:
     # export_season_results(sn)
     export_excel(sn)

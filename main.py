@@ -27,7 +27,7 @@ if __name__ == "__main__":
 
     season: Season = get_season(sn)
     sol: Solution = season.solution
-    solver = get_solver(sn)
+    solver = get_solver(sn, True)
 
     s = time.time()
     sols = solver.solve(end)
@@ -37,8 +37,7 @@ if __name__ == "__main__":
     sol_space = SolutionSpace(solver, sols)
 
     if args.analyze:
-       
-        analyze_solutions(sol_space)
+        print(analyze_solutions(sol_space))
     else:
         print(f"sn = {sn}, end = {end}: #solutions = {len(sols)}")
 

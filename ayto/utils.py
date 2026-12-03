@@ -143,9 +143,15 @@ def read_data_from_excel(
 
     dfmatchboxes = dfs["Matchboxes"]
 
+    def to_bool(s: str | bool) -> bool:
+        if isinstance(s, bool):
+            return s
+        return s.lower().strip() == "true"
+
     matchbox_args: list[tuple[int, tuple[str, str], bool, bool]] = [
-        (row[0], (row[1], row[2]), row[3], row[4])
+        (int(row[0]), (row[1], row[2]), to_bool(row[3]), to_bool(row[4]))  # pyright: ignore[reportAny]
         for row in dfmatchboxes.values.tolist()
+        if row[3] != "sold"
     ]
 
     validate_matchboxes(matchbox_args, lefts, rights)
@@ -286,7 +292,9 @@ def time_it[**P, R](inner: Callable[P, R]) -> Callable[P, R]:
     return c_inner
 
 
-def compare_solution_lists(sols1: Collection[Solution], sols2: Collection[Solution]) -> bool:
+def compare_solution_lists(
+    sols1: Collection[Solution], sols2: Collection[Solution]
+) -> bool:
     """Compares the elements of two solutions lists, assumes every solution is complete and over the same L lefts and R rights"""
     ls, rs = zip(*next(iter(sols1)))
     codec = Codec(len(set(ls)), len(list(rs)))

@@ -150,6 +150,14 @@ class Matchboxes:
             raise ValueError(
                 "One of the pairs appears more than once in the match boxes"
             )
+        if not all(
+            isinstance(v, bool) for v in self.results  # pyright: ignore[reportUnnecessaryIsInstance]
+        ): 
+            raise ValueError("Non bool value in results at runtime")
+        if not all(
+            isinstance(v, bool) for v in self.before_night # pyright: ignore[reportUnnecessaryIsInstance]
+        ):  
+            raise ValueError("Non bool value in results at runtime")
 
     def __getitem__(self, key: Pair) -> bool:
         if key not in self.pairs:

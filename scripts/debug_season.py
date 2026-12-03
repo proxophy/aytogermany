@@ -137,17 +137,23 @@ if __name__ == "__main__":
     season = get_season(sn)
     # season = toy_season_with_dm_for_right
     # bmsolver = get_solver(sn, True)
+    print(season.matchboxes)
     
+    sys.exit()
     # solver_type = get_solver_type(season)
     bitsolver = get_solver_from_season(season, True)
     tupsolver = get_solver_from_season(season, False)
     codec = bitsolver.codec
 
+    solution = season.solution
+    print(bitsolver.solution_possible(bitsolver.from_pairs(solution), 10, True))
+
     empty = season.as_empty()
-    solver_for_empty = get_solver_from_season(empty, True)
+   
+    # solver_for_empty = get_solver_from_season(empty, True)
 
     # memory_test()
-    # sys.exit()
+    sys.exit()
     
     # ep 0: (136.95136916683987, 18053.242374420166) -> (120.52057558298111, 1303.5055885314941)
     # ep 1: (6.317926584044471, 1036.8769760131836) -> (5.913926417008042, 539.6088104248047)
