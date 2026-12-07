@@ -134,7 +134,7 @@ def current_mb():
 
 if __name__ == "__main__":
     # uv run python -m scripts.debug_season
-    sn = "vip2026"
+    sn = "vip2021"
     season = get_season(sn)
     bitsolver = get_solver(sn, True)
     tupsolver = get_solver(sn, False)
@@ -175,7 +175,7 @@ if __name__ == "__main__":
     print(tupsolver.__class__)
     print(bitsolver.__class__)
 
-    # sys.exit()
+    sys.exit()
 
     import pandas as pd
 

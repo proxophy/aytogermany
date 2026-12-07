@@ -56,7 +56,7 @@ def validate_nights(
             elif l in rights and r in lefts:
                 raise ValueError(f"Pair {(l, r)} is in the wrong order in night {i}")
             else:
-                raise ValueError(f"{l} or {r} is neither in the list of women or men")
+                raise ValueError(f"'{l}' or '{r}' is neither in the list of women or men for lefts={lefts} and rights={rights} in night {i}")
         if not 0 <= lights <= 10:
             raise ValueError(f"Number of lights not possible in night {i}")
 
@@ -111,14 +111,16 @@ def read_data_from_excel(
     nights: tuple[Night, ...] = ()
     night_args: list[tuple[list[str], list[str], int]] = []
     if sn != "vip2026":
-        night_args = [
-            (
-                [str(x) for x in dfnights.columns[:-1]],
-                [str(x) for x in row[:-1]],  # pyright: ignore[reportAny]
-                int(row[-1]),  # pyright: ignore[reportAny]
-            )
-            for row in dfnights.values.tolist()
-        ]
+        night_args = []
+        for row in dfnights.values.tolist():
+            if row[-1] == "-" or row[-1] == "sold":
+                night_args.append(night_args[-1])
+                continue
+            nlefts: list[str] = [str(x) for x in dfnights.columns[:-1]]
+            nrights: list[str] = [str(x) for x in row[:-1]]  # pyright: ignore[reportAny]
+            numlights: int = int(row[-1])  # pyright: ignore[reportAny]
+            night_args.append((nlefts, nrights, numlights))
+
     else:
         pairspnight = [
             zip(list(dfnights.columns[:-1]), row[:-1])
@@ -149,7 +151,12 @@ def read_data_from_excel(
         return s.lower().strip() == "true"
 
     matchbox_args: list[tuple[int, tuple[str, str], bool, bool]] = [
-        (int(row[0]), (row[1], row[2]), to_bool(row[3]), to_bool(row[4]))  # pyright: ignore[reportAny]
+        (
+            int(row[0]),
+            (row[1], row[2]),
+            to_bool(row[3]),
+            to_bool(row[4]),
+        )  # pyright: ignore[reportAny]
         for row in dfmatchboxes.values.tolist()
         if row[3] != "sold"
     ]
