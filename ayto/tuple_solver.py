@@ -285,12 +285,16 @@ class TupleSolver(
             ]
             for r in self.season.rights
         }
+        # addable_sets = {r: set(ls) for r, ls in addable_lefts.items()}
 
         solutions: list[Solution] = []
+        _, sitting_rights, _ = get_candidates(sol)
+        full = set(self.season.rights)
+        free_base = full - sitting_rights
 
         for partial, used in partial_solutions:
             base_matches = sol | partial
-            free = self.get_free(base_matches, used)
+            free = free_base - used if not self.season.double_match_for_right else self.get_free(sol, used)
             # print(mm_person, sol, partial, free)
 
             # right that is missing in solution
@@ -311,8 +315,7 @@ class TupleSolver(
             else:
                 solutions.extend(
                     [Solution(base_matches | {(l, mr)}) for l in addable_lefts[mr]]
-                )
-
+               )
         return solutions
 
     @override

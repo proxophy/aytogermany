@@ -34,6 +34,10 @@ class Codec:
         ]
         self.first_col: Mask = sum(1 << (l * self.R) for l in range(self.L))
         self.full_mask: Mask = (1 << self.R * self.L) - 1
+        self.higher_pairs: list[Mask] = [
+            sum(self.bit(l, rr) for l in range(self.L) for rr in range(r + 1, self.R))
+            for r in range(self.R)
+        ]
 
     # ---- conversion -------------------------------------------------------------------
     def bit(self, l: int, r: int) -> Mask:
@@ -122,6 +126,20 @@ class Codec:
     def partners_of_right(self, m: Mask, r: int) -> Mask:
         """Pair-bits of right r that are set: each one is a (left, r) match."""
         return m & self.col[r]
+
+    def partner_of_left_index(self, m: Mask, l: int) -> Person:
+        """Return the index of the partner of left l, or None if there is no partner."""
+        partners = self.partners_of_left(m, l)
+        if partners == 0:
+            return self.L
+        return partners.bit_length() - 1
+
+    def partner_of_right_index(self, m: Mask, r: int) -> Person:
+        """Return the index of the partner of right r, or None if there is no partner."""
+        partners = self.lefts_in(self.partners_of_right(m, r))
+        if partners == 0:
+            return self.L
+        return (partners.bit_length() - 1) // self.R
 
     def left_of_pair_bit(self, b: Mask) -> Person:
         return (b.bit_length() - 1) // self.R

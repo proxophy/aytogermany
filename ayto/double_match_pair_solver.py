@@ -3,7 +3,15 @@ from typing import override
 from ayto.base import NoMatchReason, Violation
 from ayto.bitmask_solver import BitMaskSolver
 from ayto.codec import Mask, RightBits
-from ayto.season import Pair, PairSet, Person, Season, Solution, dict_rep
+from ayto.season import (
+    Pair,
+    PairSet,
+    Person,
+    Season,
+    Solution,
+    dict_rep,
+    get_candidates,
+)
 
 from .tuple_solver import TupleSolver
 
@@ -77,10 +85,13 @@ class DoubleMatchPairSolver(TupleSolver):
         solutions: list[Solution] = []
         knowledge = self.knowledge_cache[(episode, include_night)]
         sitting_no_matches = knowledge.get_sitting_no_matches(sol)
+        _, sitting_rights, _ = get_candidates(sol)
+        full = set(self.season.rights)
+        free_base = full - sitting_rights
 
         for partial, used in partial_solutions:
             ten_matches = sol.union(partial)
-            free = self.get_free(ten_matches, used)
+            free = free_base - used
 
             # right that is missing in solution
             mr = free.pop()
@@ -161,7 +172,7 @@ class DoubleMatchPairBitMaskSolver(BitMaskSolver):
         return None
 
     @override
-    def merge_mm_not_in_solution(
+    def merge_mm_not_in_solution_without_duplicates(
         self,
         sol: Mask,
         partial_solutions: list[tuple[Mask, RightBits]],
@@ -180,10 +191,13 @@ class DoubleMatchPairBitMaskSolver(BitMaskSolver):
         knowledge = self.knowledge_cache[(episode, include_night)]
         sitting_no_matches = knowledge.get_sitting_no_matches_mask(sol)
         dmr1, dmr2 = self.season.double_match_pair
+        full = codec.full_row
+        sitting_rights = codec.rights_in(sol)
+        free_base = full & ~(sitting_rights )
 
         for partial, used in partial_solutions:
             base_matches = sol | partial
-            free = self.get_free(base_matches, used)
+            free = free_base & ~used
 
             # right that is missing in solution
             mr = free.bit_length() - 1

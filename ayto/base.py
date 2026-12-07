@@ -5,7 +5,6 @@ from collections.abc import Hashable, Iterable
 from enum import StrEnum, auto
 from typing import Any, Protocol, Self
 
-# from line_profiler import profile
 from .season import Knowledge, Pair, Person, Season
 
 ALL_SEASONS = [
@@ -133,6 +132,7 @@ class Solver[S: SolutionType, CandList](ABC):
         """
         return self.find_violation(sol, episode, include_night) is None
 
+    
     def combine_possible_solutions(
         self,
         solutions1: list[S],
@@ -150,6 +150,7 @@ class Solver[S: SolutionType, CandList](ABC):
 
         return list(m_asm)
 
+    
     def generate_partial_solutions(self, episode: int, include_night: bool) -> list[S]:
         """Generate partial solutions from the matching night.
 
@@ -280,3 +281,13 @@ class Solver[S: SolutionType, CandList](ABC):
             solutions = solutions_unfiltered
 
         return solutions
+
+    
+    def get_number_of_solutions(self, episode: int, include_night: bool = True) -> int:
+        """Return the number of possible solutions for a given episode and whether to include the matching night of that episode."""
+        partial_solutions = self.generate_partial_solutions(episode, include_night)
+        res = sum(
+            len(self.generate_complete_solutions(g, episode, include_night))
+            for g in partial_solutions
+        )
+        return res

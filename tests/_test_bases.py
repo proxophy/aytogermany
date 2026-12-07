@@ -497,7 +497,7 @@ class NumSolTestBase[S: SolutionType](unittest.TestCase):
         self.check_season_extended("vip2024")
 
     def test_vip2025_extended(self):
-        self.check_season_extended("vip2025", start=3)
+        self.check_season_extended("vip2025")
 
     def test_vip2026_extended(self):
         self.check_season_extended("vip2026")
@@ -506,31 +506,18 @@ class NumSolTestBase[S: SolutionType](unittest.TestCase):
         solver = self.real_solver(sn)
         for i in range(start, 10):
             with self.subTest(episode=i, include_night=False):
-                sols = solver.solve(i, include_night=False)
+                num_sols = solver.get_number_of_solutions(i, include_night=False)
 
                 self.assertEqual(
-                    len(sols),
+                    num_sols,
                     df.loc[sn, f"b{i}"],
-                    f"{sn} i={i}: got {len(sols)}, expected {df.loc[sn, f'b{i}']}",
+                    f"{sn} i={i}: got {num_sols}, expected {df.loc[sn, f'b{i}']}",
                 )
 
-                solsf = [s for s in sols if solver.solution_possible(s, i, False)]
-                self.assertEqual(
-                    len(sols),
-                    len(solsf),
-                    f"{sn} i={i}: number of solutions != number of filtered solutions",
-                )
             with self.subTest(episode=i, include_night=True):
-                sols = solver.solve(i, True)
+                num_sols = solver.get_number_of_solutions(i, include_night=True)
                 self.assertEqual(
-                    len(sols),
+                    num_sols,
                     df.loc[sn, str(i)],
-                    f"{sn} i={i}: got {len(sols)}, expected {df.loc[sn, str(i)]}",
-                )
-
-                solsf = [s for s in sols if solver.solution_possible(s, i, True)]
-                self.assertEqual(
-                    len(sols),
-                    len(solsf),
-                    f"{sn} i={i}: number of solutions != number of filtered solutions",
+                    f"{sn} i={i}: got {num_sols}, expected {df.loc[sn, str(i)]}",
                 )

@@ -2,24 +2,21 @@ import os
 import resource
 import sys
 import time
-from collections import Counter
 import tracemalloc
+from collections import Counter
+import timeit
+from memory_profiler import profile
 
-import numpy as np
 import psutil
 
 from ayto import (
     ALL_SEASONS,
-    SolutionSpace,
-    df_for_probs,
     get_season,
     get_solver,
 )
 from ayto.base import SolutionType, Solver
-from ayto.codec import Codec
 from ayto.two_double_matches_solver import TwoDoubleMatchesBitMaskSolver
-from ayto.utils import get_solver_from_season
-from scripts.export_site import pair_counts, probs_table
+from ayto.utils import get_solver_from_season, sols_as_df
 from tests.fixtures import (
     ALL_TOY_SEASONS,
 )
@@ -45,7 +42,7 @@ def check_solution_possible(sols, solver: Solver, ep: int, icl: bool):
     return Counter(reasons)
 
 
-def findpsol[S : SolutionType,T](sol: S, solver: Solver[S,T], episode: int, icl: bool):
+def findpsol[S: SolutionType, T](sol: S, solver: Solver[S, T], episode: int, icl: bool):
     psols = solver.generate_partial_solutions(episode, icl)
     for p in psols:
         if sol in solver.generate_complete_solutions(p, episode, icl):
@@ -63,21 +60,23 @@ def memory_test():
     sn = "vip2025"
     season = get_season(sn)
     solver = TwoDoubleMatchesBitMaskSolver(season)
-    ep = 1
+    print(f"{sys.getsizeof(season) / 1024**2:.2f} MiB")
+    ep = 2
     icl = True
 
     start = peak_mb()
 
-    sols = solver.solve(ep, icl)
+    # sols = solver.solve(ep, icl)
+    numsols = solver.get_number_of_solutions(ep, icl)
     print(f"{peak_mb()} nach solve")
-    # print(f"{timeit.timeit(lambda: print(len(solver.solve(ep, icl))), number=1):.2f} s")
-    # print(f"Total: {asizeof.asizeof(sols) / 1024**3:.3f} GB")
+    print(f"{timeit.timeit(lambda: print(len(solver.solve(ep, icl))), number=1):.2f} s")
+    # print(f"Total: {sys.getsizeof(sols) / 1024**3:.3f} GB")
     # print(f"Number of solutions: {len(sols):,}")
-    # print(f"Average per solution: " f"{asizeof.asizeof(sols) / len(sols):.1f} bytes")
+    # print(f"Average per solution: " f"{sys.getsizeof(sols) / len(sols):.1f} bytes")
 
     print(
         f"Start {start:.0f} MB, danach {peak_mb():.0f} MB, "
-        f"+{peak_mb() - start:.0f} MB für {len(sols):,} Lösungen"
+        f"+{peak_mb() - start:.0f} MB für {numsols:,} Lösungen"
     )
 
 
@@ -128,76 +127,73 @@ def measure(fun):
 
 process = psutil.Process(os.getpid())
 
+
 def current_mb():
     return process.memory_info().rss / (1024 * 1024)
 
+
 if __name__ == "__main__":
     # uv run python -m scripts.debug_season
-    sn = "vip2025"
+    sn = "vip2026"
     season = get_season(sn)
+    bitsolver = get_solver(sn, True)
+    tupsolver = get_solver(sn, False)
+
+    # 1616 instead 1263
+    def fl():
+        sols = bitsolver.get_number_of_solutions(1, True)
+        return sols
+
+    # print(timeit.timeit(fl, number=3), fl())
+    print(fl())
+
     # season = toy_season_with_dm_for_right
-    # bmsolver = get_solver(sn, True)
-    print(season.matchboxes)
-    
-    sys.exit()
-    # solver_type = get_solver_type(season)
-    bitsolver = get_solver_from_season(season, True)
-    tupsolver = get_solver_from_season(season, False)
-    codec = bitsolver.codec
 
-    solution = season.solution
-    print(bitsolver.solution_possible(bitsolver.from_pairs(solution), 10, True))
-
-    empty = season.as_empty()
-   
-    # solver_for_empty = get_solver_from_season(empty, True)
-
+    # fl()
+    # print(season.matchboxes)
     # memory_test()
-    sys.exit()
-    
+
+    # sys.exit()
+    # sys.exit()
+
     # ep 0: (136.95136916683987, 18053.242374420166) -> (120.52057558298111, 1303.5055885314941)
     # ep 1: (6.317926584044471, 1036.8769760131836) -> (5.913926417008042, 539.6088104248047)
     # ep 2: (1.5415257080458105, 334.97618103027344) -> (1.4614174580201507, 115.03410339355469)
-    ep = 2
-    icl = True
-    def f():
-        # sols = bitsolver.solve(ep, icl)
-        psols = bitsolver.generate_partial_solutions(ep, icl)
-        num_sols = 0
-        print(len(psols))
-        for ps in psols:
-            gsols = bitsolver.generate_complete_solutions(ps, ep, icl)
-            # print(len(gsols))
-            num_sols += len(gsols)
-        print("len(sols):", num_sols)
+    # ep = 2
+    # icl = True
+    # def f():
+    #     # sols = bitsolver.solve(ep, icl)
+    #     psols = bitsolver.generate_partial_solutions(ep, icl)
+    #     num_sols = 0
+    #     print(len(psols))
+    #     for ps in psols:
+    #         gsols = bitsolver.generate_complete_solutions(ps, ep, icl)
+    #         # print(len(gsols))
+    #         num_sols += len(gsols)
+    #     print("len(sols):", num_sols)
 
     print(tupsolver.__class__)
     print(bitsolver.__class__)
-    # print(measure(f))
-    # print(f"{e-s:0.8f} seconds, ")
-    # sys.exit()
-    
-        
 
-    
-    sys.exit()
-    import timeit
+    # sys.exit()
 
     import pandas as pd
 
-    data = []
-    for sn in ALL_SEASONS:
-        bitsolver = get_solver(sn, True)
-        td = {}
-        for ep in range(10):
-            x = timeit.timeit(
-                lambda solver=bitsolver, ep=ep: len(solver.solve(ep, True)), number=3
-            )
-            td[ep] = x
-        data.append(td)
-    df = pd.DataFrame(data, index=ALL_SEASONS)
-    # df.to_csv("analytics/time")
-    print(df)
+    # data = []
+    # for sn in ALL_SEASONS:
+    #     bitsolver = get_solver(sn, True)
+    #     td = {}
+    #     print(f"Measuring {sn}...")
+    #     for ep in range(1,10):
+    #         print(ep)
+    #         x = timeit.timeit(
+    #             lambda solver=bitsolver, ep=ep: solver.get_number_of_solutions(ep, True), number=3
+    #         )
+    #         td[ep] = x
+    #     data.append(td)
+    # df = pd.DataFrame(data, index=ALL_SEASONS)
+    # df.to_csv("analytics/time_261207.csv")
+    # print(df)
 
     # from pympler import asizeof
     # solution = next(iter(sols))

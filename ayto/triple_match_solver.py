@@ -4,7 +4,7 @@ from typing import override
 from ayto.base import NoMatchReason
 from ayto.bitmask_solver import BitMaskSolver
 from ayto.codec import Mask, RightBits
-from ayto.season import Person, Season, Solution
+from ayto.season import Person, Season, Solution, get_candidates
 
 from .tuple_solver import TupleSolver
 
@@ -70,11 +70,14 @@ class TripleMatchSolver(TupleSolver):
 
         solutions: list[Solution] = []
         mm_person = knowledge.mm
+        full = set(self.season.rights)
+        _, sitting_rights, _ = get_candidates(sol)
+        free_base = full - sitting_rights
 
         for partial, used in partial_solutions:
             base_matches = sol.union(partial)
             sitting_lefts, sitting_rights = zip(*base_matches)
-            mrs = self.get_free(base_matches, used)
+            mrs = free_base - used
 
             if len(mrs) == 2:
                 mr1, mr2 = mrs
@@ -169,10 +172,13 @@ class TripleMatchBitMaskSolver(BitMaskSolver):
         mm_bit: RightBits = knowledge.mm_mask
         mm_idx = mm_bit.bit_length() - 1 # assumes mm_bit is not 0 
         first_col = codec.first_col
+        full = codec.full_row
+        sitting_rights = codec.rights_in(sol)
+        free_base = full & ~(sitting_rights )
 
         for partial, used in partial_solutions:
             base = sol | partial
-            free: RightBits = self.get_free(base, used)
+            free: RightBits = free_base & ~used
             n = free.bit_count()
 
             if n == 2:

@@ -107,7 +107,8 @@ class BitMaskSolver(Solver[Mask, RightBits]):
             else:
                 # l cannot be part of multiple match
                 if (
-                    mm_person is not None and not self.season.two_dms
+                    mm_person is not None
+                    and not self.season.two_dms
                     and not codec.r_in_right_bits(knowledge.mm_mask, r)
                     and self.no_match(l, mm_person, episode, include_night)
                 ) or episode < self.season.mm_known_from_week:
@@ -123,6 +124,7 @@ class BitMaskSolver(Solver[Mask, RightBits]):
 
         return None
 
+    
     @override
     def find_format_violation(self, sol: Mask) -> Violation | None:
         """Return the first format violation found in the solution, if any" """
@@ -174,6 +176,7 @@ class BitMaskSolver(Solver[Mask, RightBits]):
 
         return None
 
+    
     @override
     def find_violation(
         self, sol: Mask, episode: int, include_night: bool
@@ -258,6 +261,71 @@ class BitMaskSolver(Solver[Mask, RightBits]):
         sols = [sol | partial for partial, _ in partial_solutions]
         return sols
 
+    def merge_mm_not_in_solution_without_duplicates(
+        self,
+        sol: Mask,
+        partial_solutions: list[Partial],
+        episode: int,
+        include_night: bool,
+    ) -> list[Mask]:
+        codec = self.codec
+        knowledge = self.knowledge_cache[(episode, include_night)]
+        mm_person = knowledge.mm
+        sitting_no_matches = knowledge.get_sitting_no_matches_mask(sol)
+
+        # compute possible matches left for missing rights
+        addable = (
+            codec.full_mask
+            & ~self.no_match_masks[(episode, include_night)]
+            & ~sitting_no_matches
+        )
+        if self.season.extra_left != -1:
+            addable &= ~codec.row[self.season.extra_left]
+        addable_pairs = [
+            [
+                (codec.left_of_pair_bit(p), p)
+                for p in iter_bits(codec.partners_of_right(addable, r))
+            ]
+            for r in self.season.rights
+        ]
+
+        solutions: list[Mask] = []
+        full = codec.full_row
+        sitting_rights = codec.rights_in(sol)
+        free_base = full & ~(sitting_rights)
+
+        for partial, used in partial_solutions:
+            base_matches = sol | partial
+            free = (
+                self.get_free(base_matches, used)
+                if self.season.double_match_for_right
+                else free_base & ~used
+            )
+
+            # index of right that is missing in solution
+            mr = free.bit_length() - 1
+
+            if mm_person is not None:
+                # mm_person is not None
+                if mr == mm_person:
+                    solutions.extend(base_matches | b for b, _ in addable_pairs[mr])
+                else:
+                    dm_left = codec.left_of_pair_bit(
+                        codec.partners_of_right(base_matches, mm_person)
+                    )  # left that matches with mm
+                    new = codec.bit(dm_left, mr)
+                    if not addable & new:
+                        continue
+                    solutions.append(base_matches | codec.bit(dm_left, mr))
+            else:
+                # Normalo 2023/24/25/26: dm not known, match mr with everyone possible
+                bad = codec.lefts_in(partial & codec.higher_pairs[mr])
+                ok_p = [(l2, p2) for l2, p2 in addable_pairs[mr] if not (1 << l2) & bad]
+                extensions = [base_matches | b for b, _ in ok_p]
+                solutions.extend(extensions)
+
+        return solutions
+
     @override
     def merge_mm_not_in_solution(
         self,
@@ -287,10 +355,17 @@ class BitMaskSolver(Solver[Mask, RightBits]):
         ]
 
         solutions: list[Mask] = []
+        full = codec.full_row
+        sitting_rights = codec.rights_in(sol)
+        free_base = full & ~(sitting_rights)
 
         for partial, used in partial_solutions:
             base_matches = sol | partial
-            free = self.get_free(base_matches, used)
+            free = (
+                self.get_free(base_matches, used)
+                if self.season.double_match_for_right
+                else free_base & ~used
+            )
 
             # index of right that is missing in solution
             mr = free.bit_length() - 1
@@ -351,9 +426,15 @@ class BitMaskSolver(Solver[Mask, RightBits]):
             sols = self.merge_mm_in_solution(sol, partial_solutions)
             return sols
 
-        solutions = self.merge_mm_not_in_solution(
-            sol, partial_solutions, episode, include_night
-        )
-        solutions = list(set(solutions))
+        if self.season.match_model in ("triple_match", "double_match_for_right"):
+            # remove duplicates
+            solutions = self.merge_mm_not_in_solution(
+                sol, partial_solutions, episode, include_night
+            )
+            solutions = list(set(solutions))
+        else:
+            solutions = self.merge_mm_not_in_solution_without_duplicates(
+                sol, partial_solutions, episode, include_night
+            )
 
         return solutions

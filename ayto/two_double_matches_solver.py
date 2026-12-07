@@ -1,6 +1,8 @@
 from collections import Counter
 from typing import override
 
+from line_profiler import profile
+
 from ayto.base import Violation
 from ayto.bitmask_solver import BitMaskSolver, Partial
 from ayto.codec import Mask, RightBits, iter_bits
@@ -10,6 +12,7 @@ from ayto.season import (
     Season,
     Solution,
     dict_rep,
+    get_candidates,
     mm_left,
 )
 
@@ -25,6 +28,7 @@ class TwoDoubleMatchesSolver(TupleSolver):
                 "TwoDoubleMatchesSolver must be instantiated with season with match_model=two_double_matches"
             )
 
+   
     @override
     def find_multiple_match_violation(
         self, sol: PairSet, episode: int
@@ -83,12 +87,14 @@ class TwoDoubleMatchesSolver(TupleSolver):
             for r in self.season.rights
         }
 
-        solutions: list[Solution] = []
-
+        solutions: set[Solution] = set()
+        _, sitting_rights, _ = get_candidates(sol)
+        full = set(self.season.rights)
+        free_base = full - sitting_rights
 
         for partial, used in partial_solutions:
             base = sol | partial
-            free = self.get_free(base, used)
+            free = free_base - used
 
             if len(free) == 2:
                 # add two matches
@@ -100,17 +106,17 @@ class TwoDoubleMatchesSolver(TupleSolver):
                                 continue
 
                             x = base | {(l1, r1), (l2, r2)}
-                            solutions.append(x)
+                            solutions.add(x)
                 else:
                     mm_person_partner = next(l for (l, r) in base if r == mm_person)
                     if mm_person_partner in addable_lefts[r1]:
-                        solutions.extend(
+                        solutions.update(
                             base | {(mm_person_partner, r1), (l2, r2)}
                             for l2 in addable_lefts[r2]
                             if l2 != mm_person_partner
                         )
                     if mm_person_partner in addable_lefts[r2]:
-                        solutions.extend(
+                        solutions.update(
                             base | {(mm_person_partner, r2), (l1, r1)}
                             for l1 in addable_lefts[r1]
                             if l1 != mm_person_partner
@@ -119,7 +125,7 @@ class TwoDoubleMatchesSolver(TupleSolver):
                 mr = next(iter(free))
                 mml = mm_left(base)
                 if mr == mm_person:
-                    solutions.extend(
+                    solutions.update(
                         base | {(l, mr)} for l in addable_lefts[mr] if l != mml
                     )
                 else:
@@ -127,7 +133,7 @@ class TwoDoubleMatchesSolver(TupleSolver):
                     d = dict_rep(base)
                     # dont add to mm_person if he's already part of double match
                     if len(d[mm_person_partner]) == 2:
-                        solutions.extend(
+                        solutions.update(
                             base | {(l, mr)}
                             for l in addable_lefts[mr]
                             if l != mm_person_partner
@@ -135,8 +141,8 @@ class TwoDoubleMatchesSolver(TupleSolver):
                     else:
                         if mm_person_partner not in addable_lefts[mr]:
                             continue
-                        solutions.append(base | {(mm_person_partner, mr)})
-        return solutions
+                        solutions.add(base | {(mm_person_partner, mr)})
+        return list(solutions)
 
 
 class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
@@ -146,7 +152,7 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
             raise ValueError(
                 "TwoDoubleMatchesBitMaskSolver must be instantiated with season with match_model=two_double_matches"
             )
-
+    @profile
     @override
     def find_multiple_match_violation(
         self, sol: Mask, episode: int
@@ -180,7 +186,7 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
         return None
 
     @override
-    def merge_mm_not_in_solution(
+    def merge_mm_not_in_solution_without_duplicates(
         self,
         sol: Mask,
         partial_solutions: list[Partial],
@@ -205,14 +211,15 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
         ]
 
         solutions: list[Mask] = []
-
         mm_bit = knowledge.mm_mask
         mm_person_idx = mm_bit.bit_length() - 1
-
+        full = codec.full_row
+        sitting_rights = codec.rights_in(sol)
+        free_base = full & ~(sitting_rights)
 
         for partial, used in partial_solutions:
             base = sol | partial
-            free: RightBits = self.get_free(base, used)
+            free = free_base & ~used
             n = free.bit_count()
 
             if n == 2:
@@ -221,13 +228,31 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
                 low = free & -free  # returns lowest set bit as mask
                 r1 = low.bit_length() - 1  # index of lowest bit
                 r2 = (free ^ low).bit_length() - 1
+
+                if r2 == mm_person_idx:
+                    r1, r2 = r2, r1
+
+                bad_r2 = codec.lefts_in(
+                    partial & codec.higher_pairs[r2]
+                )  # lefts that must not get r2
+
+                ok_p2 = [
+                    (l2, p2) for l2, p2 in addable_pairs[r2] if not (1 << l2) & bad_r2
+                ]
+
                 if free & mm_bit:
+                    # r1 is mm_person
                     for l1, p1 in addable_pairs[r1]:
                         base1 = base | p1
-                        solutions.extend(
-                            base1 | p2 for l2, p2 in addable_pairs[r2] if l2 != l1
-                        )
+                        solutions.extend([base1 | p2 for l2, p2 in ok_p2 if l2 != l1])
                 else:
+                    bad_r1 = codec.lefts_in(partial & codec.higher_pairs[r1])
+                    ok_p1 = [
+                        (l2, p2)
+                        for l2, p2 in addable_pairs[r1]
+                        if not (1 << l2) & bad_r1
+                    ]
+
                     mm_person_pair = codec.partners_of_right(base, mm_person_idx)
                     mm_person_partner = codec.left_of_pair_bit(
                         mm_person_pair
@@ -237,13 +262,13 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
                     if addable & new1:
                         solutions.extend(
                             base | new1 | p2
-                            for l2, p2 in addable_pairs[r2]
+                            for l2, p2 in ok_p2  # addable_pairs[r2]
                             if l2 != mm_person_partner
                         )
                     if addable & new2:
                         solutions.extend(
                             base | new2 | p1
-                            for l1, p1 in addable_pairs[r1]
+                            for l1, p1 in ok_p1  # addable_pairs[r1]
                             if l1 != mm_person_partner
                         )
             elif n == 1:
@@ -263,9 +288,15 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
                     )  # left with mm_person_
                     # dont add to mm_person if he's already part of double match
                     if codec.partners_of_left(base, mm_person_partner).bit_count() == 2:
+                        bad = codec.lefts_in(partial & codec.higher_pairs[mr])
+                        ok_p = [
+                            (l2, p2)
+                            for l2, p2 in addable_pairs[mr]
+                            if not (1 << l2) & bad
+                        ]
                         solutions.extend(
                             base | p
-                            for l, p in addable_pairs[mr]
+                            for l, p in ok_p  # addable_pairs[mr]
                             if l != mm_person_partner
                         )
                     else:

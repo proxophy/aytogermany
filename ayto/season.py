@@ -1,9 +1,9 @@
 import random
-from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import override
 
+# from line_profiler import profile
 from ayto.codec import Codec, Mask, RightBits
 
 Person = int
@@ -34,16 +34,18 @@ def mm_right(sol: Iterable[Pair]) -> Person | None:
         rs.add(r)
     return None
 
-
 def get_candidates(sol: Collection[Pair]) -> tuple[set[Person], set[Person], int]:
     """Return sets of lefts and rights in solution and size of the maximum multiple match"""
-    if len(sol) > 0:
-        g_lefts, g_rights = zip(*sol)
-        g_lefts, g_rights = list(g_lefts), list(g_rights)
-    else:
+    s_lefts = set[Person]()
+    s_rights = set[Person]()
+    if len(sol) == 0:
         return set(), set(), 0
-    d = dict_rep(sol)
-    return set(g_lefts), set(g_rights), max(map(len, d.values()))
+    counts: dict[int, int] = {}
+    for l, r in sol:
+        counts[l] = counts.get(l, 0) + 1
+        s_lefts.add(l)
+        s_rights.add(r)
+    return s_lefts, s_rights, max(counts.values(), default=0)
 
 
 def mm_left(sol: Iterable[Pair]) -> Person | None:
@@ -83,14 +85,14 @@ def dict_rep(sol: Iterable[Pair]) -> dict[Person, set[Person]]:
             d[l] = {r}
     return d
 
-
 def max_mm_size(sol: Iterable[Pair]) -> int:
     """Return size of biggest multiple match, 1 if there are no multiple match, 0 if the solution is empty"""
     if not sol:
         return 0
-    ls, _ = zip(*sol)
-    counter = Counter(ls)
-    return max(counter.values())
+    counts: dict[int, int] = {}
+    for l, _ in sol:
+        counts[l] = counts.get(l, 0) + 1
+    return max(counts.values(), default=0)
 
 
 @dataclass(frozen=True)
