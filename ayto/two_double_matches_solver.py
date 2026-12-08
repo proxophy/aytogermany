@@ -185,6 +185,107 @@ class TwoDoubleMatchesBitMaskSolver(BitMaskSolver):
             return Violation.MULTIPLE_MATCH_TOO_BIG
         return None
 
+
+    @override
+    def merge_mm_not_in_solution(
+        self,
+        sol: Mask,
+        partial_solutions: list[Partial],
+        episode: int,
+        include_night: bool,
+    ) -> list[Mask]:
+        knowledge = self.knowledge_cache[(episode, include_night)]
+        codec = self.codec
+        sitting_no_matches = knowledge.get_sitting_no_matches_mask(sol)
+
+        addable = (
+            codec.full_mask
+            & ~self.no_match_masks[(episode, include_night)]
+            & ~sitting_no_matches
+        )
+        addable_pairs = [
+            [
+                (codec.left_of_pair_bit(p), p)
+                for p in iter_bits(codec.partners_of_right(addable, r))
+            ]
+            for r in self.season.rights
+        ]
+
+        solutions: list[Mask] = []
+        mm_bit = knowledge.mm_mask
+        mm_person_idx = mm_bit.bit_length() - 1
+        full = codec.full_row
+        sitting_rights = codec.rights_in(sol)
+        free_base = full & ~(sitting_rights)
+
+        for partial, used in partial_solutions:
+            base = sol | partial
+            free = free_base & ~used
+            n = free.bit_count()
+
+            if n == 2:
+                # index of free
+                # r1, r2 = codec.members(free)
+                low = free & -free  # returns lowest set bit as mask
+                r1 = low.bit_length() - 1  # index of lowest bit
+                r2 = (free ^ low).bit_length() - 1
+
+                if r2 == mm_person_idx:
+                    r1, r2 = r2, r1
+
+                if free & mm_bit:
+                    # r1 is mm_person
+                    for l1, p1 in addable_pairs[r1]:
+                        base1 = base | p1
+                        solutions.extend([base1 | p2 for l2, p2 in addable_pairs[r2] if l2 != l1])
+                else:
+
+                    mm_person_pair = codec.partners_of_right(base, mm_person_idx)
+                    mm_person_partner = codec.left_of_pair_bit(
+                        mm_person_pair
+                    )  # left with mm_person_
+                    new1 = codec.bit(mm_person_partner, r1)
+                    new2 = codec.bit(mm_person_partner, r2)
+                    if addable & new1:
+                        solutions.extend(
+                            base | new1 | p2
+                            for l2, p2 in addable_pairs[r2]
+                            if l2 != mm_person_partner
+                        )
+                    if addable & new2:
+                        solutions.extend(
+                            base | new2 | p1
+                            for l1, p1 in addable_pairs[r1]
+                            if l1 != mm_person_partner
+                        )
+            elif n == 1:
+                mr = free.bit_length() - 1  # free right
+                mml = codec.multi_lefts(base)  # left that has double match
+                if mr == mm_person_idx:
+                    solutions.extend(
+                        base | p
+                        for l, p in addable_pairs[mr]
+                        if not ((1 << l) & mml)
+                    )
+                else:
+                    mm_person_pair = codec.partners_of_right(base, mm_person_idx)
+                    mm_person_partner = codec.left_of_pair_bit(
+                        mm_person_pair
+                    )  # left with mm_person_
+                    # dont add to mm_person if he's already part of double match
+                    if codec.partners_of_left(base, mm_person_partner).bit_count() == 2:
+                        solutions.extend(
+                            base | p
+                            for l, p in addable_pairs[mr]
+                            if l != mm_person_partner
+                        )
+                    else:
+                        new = codec.bit(mm_person_partner, mr)
+                        if not (new & addable):
+                            continue
+                        solutions.append(base | new)
+        return solutions
+
     @override
     def merge_mm_not_in_solution_without_duplicates(
         self,

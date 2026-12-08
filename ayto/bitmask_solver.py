@@ -308,7 +308,7 @@ class BitMaskSolver(Solver[Mask, RightBits]):
             if mm_person is not None:
                 # mm_person is not None
                 if mr == mm_person:
-                    solutions.extend(base_matches | b for b, _ in addable_pairs[mr])
+                    solutions.extend(base_matches | p for _, p in addable_pairs[mr])
                 else:
                     dm_left = codec.left_of_pair_bit(
                         codec.partners_of_right(base_matches, mm_person)
@@ -321,7 +321,7 @@ class BitMaskSolver(Solver[Mask, RightBits]):
                 # Normalo 2023/24/25/26: dm not known, match mr with everyone possible
                 bad = codec.lefts_in(partial & codec.higher_pairs[mr])
                 ok_p = [(l2, p2) for l2, p2 in addable_pairs[mr] if not (1 << l2) & bad]
-                extensions = [base_matches | b for b, _ in ok_p]
+                extensions = [base_matches | p for _, p in ok_p]
                 solutions.extend(extensions)
 
         return solutions
@@ -390,7 +390,7 @@ class BitMaskSolver(Solver[Mask, RightBits]):
 
     @override
     def generate_complete_solutions(
-        self, sol: Mask, episode: int, include_night: bool
+        self, sol: Mask, episode: int, include_night: bool, flag:bool = False
     ) -> list[Mask]:
         """Generate complete solutions by extending a partial solution.
 
@@ -426,15 +426,16 @@ class BitMaskSolver(Solver[Mask, RightBits]):
             sols = self.merge_mm_in_solution(sol, partial_solutions)
             return sols
 
-        if self.season.match_model in ("triple_match", "double_match_for_right"):
+        if self.season.match_model in ("double_match", "two_double_matches"):
             # remove duplicates
-            solutions = self.merge_mm_not_in_solution(
-                sol, partial_solutions, episode, include_night
-            )
-            solutions = list(set(solutions))
-        else:
             solutions = self.merge_mm_not_in_solution_without_duplicates(
-                sol, partial_solutions, episode, include_night
-            )
+                        sol, partial_solutions, episode, include_night
+                    )
+        
+        else:
+            solutions = self.merge_mm_not_in_solution(
+                           sol, partial_solutions, episode, include_night
+                       )
+            solutions = list(set(solutions))
 
         return solutions

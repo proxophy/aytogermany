@@ -14,7 +14,9 @@ from ayto import (
     get_season,
     get_solver,
 )
+from ayto.analysis import SolutionSpace, plot_probs
 from ayto.base import SolutionType, Solver
+from ayto.season import dict_rep
 from ayto.two_double_matches_solver import TwoDoubleMatchesBitMaskSolver
 from ayto.utils import get_solver_from_season, sols_as_df
 from tests.fixtures import (
@@ -134,18 +136,45 @@ def current_mb():
 
 if __name__ == "__main__":
     # uv run python -m scripts.debug_season
-    sn = "vip2021"
+    sn = "vip2025"
     season = get_season(sn)
     bitsolver = get_solver(sn, True)
     tupsolver = get_solver(sn, False)
+    ep = 9
+    icl = True
 
+    ps1 = 2598683751019756924655085111214080
+    sols = bitsolver.generate_complete_solutions(ps1,ep, icl, flag = True)
+    sols2 = bitsolver.generate_complete_solutions(ps1, ep, icl, flag=False)
+    # solsp = SolutionSpace(bitsolver, sols)
+    # plot_probs(solsp)
+    print(len(sols), len(set(sols)), len(sols2))
+
+    newsols = set(sols) - set(sols2)
+    # Aline Axel
+
+    vios = set()
+    # ps = bitsolver.generate_partial_solutions(ep, True)[0]
+    # print(ps)
+    # ps = 0
+    sols_w = bitsolver.generate_partial_solutions(ep, icl)
+    sols_o = bitsolver.generate_partial_solutions(ep, icl)
+    print(sorted(sols_w) == sorted(sols_o), len(sols_w), len(sols_o))
+    print(sols_w[0])
+    # for s in newsols:
+    #     print(sorted(dict_rep(bitsolver.to_pairs(s)).items()))
+    #     if (vio := bitsolver.find_violation(s, ep, icl)) is not None:
+    #         # print(bitsolver.to_pairs(s), vio)
+    #         vios.add(vio)
+            # break
+    # print(vios)
     # 1616 instead 1263
-    def fl():
-        sols = bitsolver.get_number_of_solutions(1, True)
-        return sols
+    # def fl():
+    #     sols = bitsolver.get_number_of_solutions(1, True)
+    #     return sols
 
-    # print(timeit.timeit(fl, number=3), fl())
-    print(fl())
+    # # print(timeit.timeit(fl, number=3), fl())
+    # print(fl())
 
     # season = toy_season_with_dm_for_right
 

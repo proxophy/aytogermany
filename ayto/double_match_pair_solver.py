@@ -172,7 +172,7 @@ class DoubleMatchPairBitMaskSolver(BitMaskSolver):
         return None
 
     @override
-    def merge_mm_not_in_solution_without_duplicates(
+    def merge_mm_not_in_solution(
         self,
         sol: Mask,
         partial_solutions: list[tuple[Mask, RightBits]],

@@ -505,19 +505,20 @@ class NumSolTestBase[S: SolutionType](unittest.TestCase):
     def check_season_extended(self, sn: str, start: int = 2):
         solver = self.real_solver(sn)
         for i in range(start, 10):
-            with self.subTest(episode=i, include_night=False):
-                num_sols = solver.get_number_of_solutions(i, include_night=False)
+            for b in [False, True]:
+                with self.subTest(episode=i, include_night=b):
+                    sols = solver.solve(i, include_night=b)
+                    num_sols = len(sols)
+                    df_entry =df.loc[sn, f'b{i}'] if not b else df.loc[sn,str(i)]
+                    self.assertEqual(
+                        num_sols,
+                        df_entry,
+                        f"{sn} i={i}: got {num_sols}, expected {df_entry}",
+                    )
 
-                self.assertEqual(
-                    num_sols,
-                    df.loc[sn, f"b{i}"],
-                    f"{sn} i={i}: got {num_sols}, expected {df.loc[sn, f'b{i}']}",
-                )
-
-            with self.subTest(episode=i, include_night=True):
-                num_sols = solver.get_number_of_solutions(i, include_night=True)
-                self.assertEqual(
-                    num_sols,
-                    df.loc[sn, str(i)],
-                    f"{sn} i={i}: got {num_sols}, expected {df.loc[sn, str(i)]}",
-                )
+                    vios = []
+                    for s in sols:
+                        if (vio := solver.find_violation(s, i, b)) is not None:
+                            vios.append(vio)
+                    self.assertEqual(len(vios), 0,
+                    f"{sn} i={i}: got {len(vios)} violations for {num_sols} solutions, expected 0")
